@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Red de Katjes 🐱💖</title>
+<style>
+body {
+    margin:0;
+    font-family:Arial, sans-serif;
+    text-align:center;
+    background:linear-gradient(#ffe6f0,#fff);
+    overflow:hidden;
+}
+h1 {color:#ff4d88;margin:10px 0;}
+#hud{display:flex;justify-content:space-around;font-size:18px;margin-bottom:10px;}
+.cat {position:absolute;font-size:60px;cursor:pointer;user-select:none;animation:bounce 1s infinite;}
+@keyframes bounce {0%,100%{transform:translateY(0);}50%{transform:translateY(-15px);}}
+.screen{position:fixed;inset:0;background:#ffe6f0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:30px;}
+.screen h2{color:#ff3385;font-size:32px;}
+.screen p{font-size:18px;max-width:300px;}
+button{margin-top:20px;padding:12px 30px;font-size:18px;border:none;border-radius:20px;background:#ff4d88;color:white;cursor:pointer;}
+button:active{transform:scale(0.95);}
+#endScreen{display:none;}
+.heart,.confetti{position:fixed;font-size:24px;animation:floatUp 3s linear forwards;}
+#endImage{max-width:200px;border-radius:20px;box-shadow:0 0 15px rgba(255,77,136,0.5);margin:10px 0;}
+@keyframes floatUp {from{transform:translateY(0);opacity:1;} to{transform:translateY(-200px) rotate(360deg);opacity:0;}}
+</style>
+</head>
+<body>
+
+<h1>🐾 Red de Katjes 🐾</h1>
+
+<div id="hud" style="display:none;">
+    <div>⏱️ <span id="time">60</span>s</div>
+    <div>🐱 <span id="score">0</span></div>
+    <div>❤️ <span id="lives">3</span></div>
+</div>
+
+<!-- START SCREEN -->
+<div id="startScreen" class="screen">
+    <h2>🐱 Hey Cookie, help de katjes! 🐱</h2>
+    <p>
+        Tik op de 🐱 om ze te redden.<br>
+        ❌ Tik NIET op 🙀 (dan verlies je een leven).<br>
+        Zoek ook de speciale katjes: 🌟 of 🌈 voor extra punten en confetti!<br>
+        Haal 30 punten binnen 60 seconden om te winnen 💖
+    </p>
+    <button onclick="startGame()">▶️ Play</button>
+</div>
+
+<!-- END SCREEN -->
+<div id="endScreen" class="screen">
+    <h2 id="winTitle"></h2>
+    <img id="endImage" src="kissing-kitties.jpg" alt="Cookie" />
+    <p id="winText"></p>
+    <p id="highscoreText"></p>
+</div>
+
+<!-- GELUIDJES -->
+<audio class="meowGood" src="https://www.soundjay.com/animal/cat-meow-1.mp3"></audio>
+<audio class="meowGood" src="https://www.soundjay.com/animal/cat-meow-2.mp3"></audio>
+<audio class="meowGood" src="https://www.soundjay.com/animal/cat-meow-3.mp3"></audio>
+<audio id="meowBad" src="https://www.soundjay.com/animal/cat-hiss-1.mp3"></audio>
+
+<!-- ACHTERGRONDMUZIEK: vervang 'mijn-liedje.mp3' door jouw bestand -->
+<audio id="bgMusic" src="mijn-liedje.mp3" loop></audio>
+
+<script>
+// TEKSTEN
+const WIN_TITLE="Goed gedaan Cookie! 💖";
+const WIN_TEXT="Jij hebt alle katjes gered 😘🐱";
+
+// VARIABELEN
+let score=0,lives=3,timeLeft=60,gameRunning=false,spawnDelay=700,dynamicTimeout,timer,combo=0;
+const scoreEl=document.getElementById("score");
+const livesEl=document.getElementById("lives");
+const timeEl=document.getElementById("time");
+document.getElementById("winTitle").innerText=WIN_TITLE;
+document.getElementById("winText").innerText=WIN_TEXT;
+
+const goodMeows=document.querySelectorAll(".meowGood");
+const badMeow=document.getElementById("meowBad");
+const bgMusic=document.getElementById("bgMusic");
+
+// SPEEL RANDOM MIAUW
+function playRandomMeow(){const s=goodMeows[Math.floor(Math.random()*goodMeows.length)];s.currentTime=0;s.play();}
+
+// START GAME
+function startGame(){
+    document.getElementById("startScreen").style.display="none";
+    document.getElementById("hud").style.display="flex";
+    gameRunning=true;
+
+    goodMeows.forEach(s=>{s.play().catch(()=>{});s.pause();s.currentTime=0;});
+    badMeow.play().catch(()=>{});badMeow.pause();badMeow.currentTime=0;
+
+    bgMusic.volume=0.3;
+    bgMusic.play().catch(()=>{});
+
+    dynamicSpawn();
+
+    timer=setInterval(()=>{
+        timeLeft--;
+        timeEl.innerText=timeLeft;
+        if(timeLeft<=0||lives<=0) endGame();
+    },1000);
+}
+
+// DYNAMISCHE SPAWN LOGICA
+function dynamicSpawn(){
+    spawnCat();
+    spawnDelay=Math.max(300,700-score*10);
+    clearTimeout(dynamicTimeout);
+    dynamicTimeout=setTimeout(dynamicSpawn,spawnDelay);
+}
+
+// SPAWN CAT MET COMBO LOGICA
+function spawnCat(){
+    if(!gameRunning)return;
+    const cat=document.createElement("div");
+    cat.classList.add("cat");
+    let rand=Math.random();
+    if(rand>0.9){cat.innerText="🌈";cat.dataset.special="rainbow";}
+    else if(rand>0.8){cat.innerText="🌟";cat.dataset.special="gold";}
+    else cat.innerText=(Math.random()>0.3?"🐱":"🙀");
+    cat.style.left=Math.random()*(window.innerWidth-60)+"px";
+    cat.style.top=Math.random()*(window.innerHeight-150)+"px";
+
+    cat.onclick=function(){
+        if(!gameRunning)return;
+
+        if(cat.dataset.special==="gold"){score+=3;spawnConfetti(cat);playRandomMeow();navigator.vibrate?.(100);combo++;}
+        else if(cat.dataset.special==="rainbow"){score+=5;spawnConfetti(cat,15);playRandomMeow();navigator.vibrate?.(150);combo++;}
+        else if(cat.innerText==="🐱"){score++;spawnConfetti(cat);playRandomMeow();navigator.vibrate?.(50);combo++;}
+        else{
+            lives--;badMeow.currentTime=0;badMeow.play();navigator.vibrate?.([100,50,100]);
+            combo=0; // reset combo bij fout
+        }
+
+        // COMBO BONUS: bij 3 achter elkaar
+        if(combo>0 && combo%3===0){
+            spawnComboCat();
+        }
+
+        scoreEl.innerText=score;
+        livesEl.innerText=lives;
+        cat.remove();
+    }
+    document.body.appendChild(cat);
+    setTimeout(()=>cat.remove(),1500);
+}
+
+// COMBO BONUS KATJE
+function spawnComboCat(){
+    const cat=document.createElement("div");
+    cat.classList.add("cat");
+    cat.innerText="🌈"; // speciale regenboogkat
+    cat.dataset.special="rainbow";
+    cat.style.left=Math.random()*(window.innerWidth-60)+"px";
+    cat.style.top=Math.random()*(window.innerHeight-150)+"px";
+    document.body.appendChild(cat);
+    setTimeout(()=>cat.remove(),1500);
+}
+
+// CONFETTI
+function spawnConfetti(element,count=10){
+    for(let i=0;i<count;i++){
+        const confetti=document.createElement("div");
+        confetti.className="confetti";
+        const emojis=["🎉","✨","💖","💫"];
+        confetti.innerText=emojis[Math.floor(Math.random()*emojis.length)];
+        confetti.style.left=(element.offsetLeft+Math.random()*50-25)+"px";
+        confetti.style.top=element.offsetTop+"px";
+        document.body.appendChild(confetti);
+        setTimeout(()=>confetti.remove(),1500);
+    }
+}
+
+// HEARTS
+function spawnHearts(){
+    for(let i=0;i<30;i++){
+        const heart=document.createElement("div");
+        heart.className="heart";
+        heart.innerText="💖";
+        heart.style.left=Math.random()*window.innerWidth+"px";
+        heart.style.top="100%";
+        document.body.appendChild(heart);
+        setTimeout(()=>heart.remove(),3000);
+    }
+}
+
+// END GAME + HIGHSCORE
+function endGame(){
+    gameRunning=false;
+    clearTimeout(dynamicTimeout);
+    clearInterval(timer);
+    document.querySelectorAll(".cat").forEach(c=>c.remove());
+
+    // highscore opslaan
+    let highscore = localStorage.getItem("cookieHighscore")||0;
+    if(score>highscore){
+        highscore=score;
+        localStorage.setItem("cookieHighscore",highscore);
+    }
+
+    document.getElementById("highscoreText").innerText=`Jouw score: ${score} | Beste score ooit: ${highscore}`;
+
+    if(score>=30){spawnHearts();navigator.vibrate?.([200,100,200]);document.getElementById("endScreen").style.display="flex";}
+    else{alert("Awww 😿 probeer het nog eens!");location.reload();}
+}
+</script>
+
+</body>
+</html>
